@@ -1,0 +1,714 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>じゃんけんゲーム チュートリアル付き改良版</title>
+<style>
+  /* 省略: 先ほどのCSSと同じです(全体のスタイルは変えていません) */
+  * {box-sizing: border-box;}
+  html, body {
+    margin:0; padding:0; height: 100%;
+    background: #222; color: #fff;
+    font-family: "Arial Black", Gadget, sans-serif;
+    user-select: none;
+    display: flex; flex-direction: column;
+  }
+  body.fullscreen {height: 100vh; overflow: hidden;}
+  #topBar {
+    position: relative; height: 80px; background: #111;
+    display: flex; justify-content: center; align-items: center;
+    gap: 80px; font-size: 2rem; font-weight: bold;
+    letter-spacing: 0.06em;
+  }
+  #scoreDisplay, #timerDisplay {user-select:none;}
+  body.flash-red {animation: flashRed 0.3s ease-in-out alternate infinite;}
+  @keyframes flashRed {
+    0% { background-color: #222; }
+    100% { background-color: #ff0000; }
+  }
+  main {
+    flex: 1 1 auto;
+    display: flex; flex-direction: column;
+    justify-content: center; align-items: center;
+    padding-bottom: 40px;
+  }
+  button {
+    cursor: pointer; border: none; border-radius: 12px;
+    font-weight: 900; font-size: 2rem;
+    padding: 18px 40px; margin-bottom: 20px;
+    background-color: #f39c12; color: #222;
+    box-shadow: 1px 1px 8px #333 inset;
+    transition: background-color 0.3s ease;
+  }
+  button:hover {background-color: #d68910;}
+  #titleScreen, #tutorialScreen, #tutorialNote, #gameScreen, #gameOverScreen, #countdownOverlay {
+    display: none; flex-direction: column; height: 100%; width: 100vw;
+    position: relative; justify-content: center; align-items: center; padding: 20px;
+    text-align: center;
+  }
+  #countdownOverlay {
+    position: fixed; top:0; left: 0; right: 0; bottom: 0;
+    background: black; color: white;
+    font-size: 8rem;
+    display: flex; justify-content: center; align-items: center;
+    z-index: 100000; user-select:none; flex-direction: column;
+  }
+  #countdownUnder {
+    font-size: 2rem; margin-top: 20px;
+  }
+  #countdownRemaining {
+    margin-top: 10px; font-size: 1.5rem; color: #ccc;
+  }
+  #titleScreen h1, #tutorialScreen h2, #tutorialNote h3, #gameOverScreen h1 {
+    color: #fcc419; text-shadow: 2px 2px 5px #000;
+  }
+  #titleScreen h1 {font-size: 4rem; margin-bottom: 40px;}
+  #tutorialScreen h2 {font-size: 3rem; margin-bottom: 20px;}
+  #tutorialNote h3 {font-size: 2.5rem; margin-bottom: 20px;}
+  #commandText, #tutorialCommandText {
+    font-size: 3rem; margin-bottom: 15px; text-shadow: 2px 2px 3px #000;
+    min-height: 4rem;
+    margin-top: 0;
+  }
+  #enemyHandImg, #tutorialEnemyHandImg {
+    width: 150px; height: 150px; margin-bottom: 25px; image-rendering: pixelated;
+  }
+  #playerChoiceButtons, #tutorialChoiceButtons {
+    display: flex; gap: 16px; justify-content: center; margin-top: 10px;
+  }
+  #playerChoiceButtons button, #tutorialChoiceButtons button {
+    width: 120px; height: 120px;
+    padding: 0; display: flex; align-items: center; justify-content: center;
+    background: #f39c12; border-radius: 18px;
+    box-shadow: 1px 1px 8px #333 inset;
+    transition: background-color 0.3s ease;
+  }
+  #playerChoiceButtons button:hover, #tutorialChoiceButtons button:hover {background-color: #d68910;}
+  #playerChoiceButtons img, #tutorialChoiceButtons img {
+    max-width: 90px; max-height: 90px; user-select:none;
+  }
+  #result, #tutorialResult {
+    margin-top: 20px; font-size: 1.8rem; min-height: 2.5rem;
+    min-width: 300px; text-align:center;
+  }
+  #tutorialNote p {
+    font-size: 1.6rem; line-height: 1.6em; max-width: 620px; margin: 0 auto 15px auto;
+    user-select: none;
+  }
+  #gameOverScreen {
+      justify-content: start; align-items: center;
+      padding: 40px 20px; overflow-y: auto;
+  }
+  #gameOverScreen h1 {
+    font-size: 4rem; margin-bottom: 24px; color: #ff4d4d;
+  }
+  #finalResult {
+    font-size: 2rem; text-align: center;
+    margin-bottom: 25px; white-space: pre-line;
+  }
+  #retryBtn, #toTitleBtn {width: 50%; max-width: 280px;}
+  #toTitleBtn {background-color: #3498db; border: none; color: white;}
+  #ranking {
+      width: 100%; max-width: 480px; margin: 0 auto 30px auto;
+      background: #333; border-radius: 12px; padding: 20px 30px;
+  }
+  #ranking h2 {
+      font-size: 2rem; margin-bottom: 16px;
+      border-bottom: 2px solid #fcc419; padding-bottom: 6px;
+      text-align: center;
+  }
+  #ranking ol {
+      list-style: decimal inside;
+      font-size: 1.6rem;
+  }
+  #ranking li {
+      margin-bottom: 10px;
+      letter-spacing: 0.05em;
+  }
+  #mistakeDetails {
+    position: fixed;
+    bottom: 20px;
+    right: 30px;
+    width: 360px;
+    background: rgba(255, 0, 0, 0.85);
+    color: #fff;
+    padding: 15px 15px 20px 15px;
+    font-size: 1.4rem;
+    border-radius: 15px;
+    box-shadow: 0 0 20px red;
+    z-index: 9999;
+    user-select: none;
+    display: none;
+  }
+  #mistakeDetails h3 {
+    margin-top: 0;
+    font-weight: 900;
+    border-bottom: 2px solid #fff;
+    padding-bottom: 8px;
+    text-align: center;
+  }
+  #mistakeDetails p {
+    margin: 8px 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  #mistakeDetails img {
+    width: 42px;
+    height: 42px;
+    object-fit: contain;
+  }
+</style>
+</head>
+<body class="fullscreen">
+  <!-- タイトル画面 -->
+  <div id="titleScreen" style="display:flex; flex-direction:column; align-items:center; justify-content:center; height:100vh;">
+    <h1>じゃんけんゲーム</h1>
+    <button id="startBtn">スタート</button>
+    <button id="tutorialBtn">チュートリアル</button>
+  </div>
+
+  <!-- チュートリアル操作説明・注意事項画面 -->
+  <div id="tutorialNote" style="display:none; flex-direction: column; align-items: center; justify-content: center; height: 100vh; max-width: 800px; margin: 0 auto; padding: 20px; box-sizing: border-box;">
+    <h3>チュートリアルの操作説明</h3>
+    <p>このゲームは、命令に合わせてグー・チョキ・パーを選ぶゲームです。</p>
+    <p>時間制限はありませんのでゆっくり操作可能です。</p>
+    <p>5回連続で間違えずに成功すると本編に進みます。</p>
+    <p>間違えると最初からやり直しです。慎重に選んでください！</p>
+    <p><strong>本番では制限時間があり最初は7秒ですが、だんだん短くなり最終的に2秒になります。ややこしい命令形が出るので注意⚠️</strong></p>
+    <button id="tutorialOkBtn">OK</button>
+  </div>
+
+  <!-- チュートリアル本編画面 -->
+  <div id="tutorialScreen">
+    <h2>チュートリアル</h2>
+    <div id="tutorialCommandText">指示：----</div>
+    <img id="tutorialEnemyHandImg" src="" alt="敵の手" />
+    <div id="tutorialChoiceButtons">
+      <button data-choice="グー" title="グー"><img src="グー.jpg" alt="グー" /></button>
+      <button data-choice="チョキ" title="チョキ"><img src="チョキ.jpg" alt="チョキ" /></button>
+      <button data-choice="パー" title="パー"><img src="パー.jpg" alt="パー" /></button>
+    </div>
+    <div id="tutorialResult"></div>
+    <button id="tutorialNextBtn" style="display:none;">次へ</button>
+  </div>
+
+  <!-- カウントダウン画面 -->
+  <div id="countdownOverlay" style="display:none;">
+    <div id="countdownNumber">5</div>
+    <div id="countdownUnder">秒で本編が始まります...</div>
+  </div>
+
+  <!-- ニックネーム入力 -->
+  <div id="nicknameInputContainer" style="position: fixed; bottom: 20px; width: 100%; display: flex; justify-content: center; z-index: 10000;">
+    <input type="text" id="nicknameInput" placeholder="ニックネームを入力（任意）" maxlength="12" style="font-size:1.6rem; padding:12px 16px; width:280px; border-radius:10px; border:none; text-align:center;" />
+  </div>
+
+  <!-- ゲーム画面 -->
+  <div id="topBar" style="display:none;">
+    <div id="scoreDisplay">スコア: 0</div>
+    <div id="timerDisplay">制限時間: 7.0</div>
+  </div>
+
+  <div id="gameScreen">
+    <main>
+      <div id="commandText">指示：----</div>
+      <img id="enemyHandImg" src="" alt="敵の手" />
+      <div id="playerChoiceButtons">
+        <button data-choice="グー" title="グー"><img src="グー.jpg" alt="グー" /></button>
+        <button data-choice="チョキ" title="チョキ"><img src="チョキ.jpg" alt="チョキ" /></button>
+        <button data-choice="パー" title="パー"><img src="パー.jpg" alt="パー" /></button>
+      </div>
+      <div id="result"></div>
+    </main>
+  </div>
+
+  <!-- ゲームオーバー画面 -->
+  <div id="gameOverScreen" style="display:none;">
+    <h1 id="gameOverTitle">ゲームオーバー</h1>
+    <div id="finalResult"></div>
+    <button id="retryBtn">リトライ</button>
+    <button id="toTitleBtn">タイトルに戻る</button>
+    <div id="ranking">
+      <h2>ランキング（上位3名）</h2>
+      <ol id="rankingList"></ol>
+    </div>
+  </div>
+
+  <!-- 間違えた内容の右下表示 -->
+  <div id="mistakeDetails">
+    <h3>間違えた内容</h3>
+    <p id="mistakePlayer"><img alt="あなたの手" /><span></span></p>
+    <p id="mistakeEnemy"><img alt="敵の手" /><span></span></p>
+    <p id="mistakeCommand"></p>
+  </div>
+
+<script>
+  // DOM Elements
+  const titleScreen = document.getElementById("titleScreen");
+  const tutorialNote = document.getElementById("tutorialNote");
+  const tutorialOkBtn = document.getElementById("tutorialOkBtn");
+  const tutorialScreen = document.getElementById("tutorialScreen");
+  const tutorialCommandText = document.getElementById("tutorialCommandText");
+  const tutorialEnemyHandImg = document.getElementById("tutorialEnemyHandImg");
+  const tutorialChoiceButtons = document.querySelectorAll("#tutorialChoiceButtons button");
+  const tutorialResultDiv = document.getElementById("tutorialResult");
+  const tutorialNextBtn = document.getElementById("tutorialNextBtn");
+
+  const countdownOverlay = document.getElementById("countdownOverlay");
+  const countdownNumber = document.getElementById("countdownNumber");
+  const countdownUnder = document.getElementById("countdownUnder");
+
+  const nicknameInput = document.getElementById("nicknameInput");
+  const gameScreen = document.getElementById("gameScreen");
+  const gameOverScreen = document.getElementById("gameOverScreen");
+  const startBtn = document.getElementById("startBtn");
+  const tutorialBtn = document.getElementById("tutorialBtn");
+  const retryBtn = document.getElementById("retryBtn");
+  const toTitleBtn = document.getElementById("toTitleBtn");
+  const topBar = document.getElementById("topBar");
+  const scoreDisplay = document.getElementById("scoreDisplay");
+  const timerDisplay = document.getElementById("timerDisplay");
+  const commandText = document.getElementById("commandText");
+  const enemyHandImg = document.getElementById("enemyHandImg");
+  const choiceButtons = document.querySelectorAll("#playerChoiceButtons button");
+  const resultDiv = document.getElementById("result");
+  const finalResult = document.getElementById("finalResult");
+  const rankingList = document.getElementById("rankingList");
+  const gameOverTitle = document.getElementById("gameOverTitle");
+  const mistakeDetails = document.getElementById("mistakeDetails");
+  const mistakePlayer = document.getElementById("mistakePlayer");
+  const mistakeEnemy = document.getElementById("mistakeEnemy");
+  const mistakeCommand = document.getElementById("mistakeCommand");
+
+  // Game Data
+  const hands = ["グー", "チョキ", "パー"];
+  const handImages = {
+    "グー": "グー.jpg",
+    "チョキ": "チョキ.jpg",
+    "パー": "パー.jpg"
+  };
+
+  const baseCommands = ["勝ってください", "負けてください"];
+  const trickyCommands = [
+    "あいこにならないようにしてください",
+    "自分が負ける手を出して下さい",
+    "私に勝つ手を選んでください",
+    "必ずパーで勝ってください",
+    "チョキ以外で勝ってください"
+  ];
+  const comfortingWords = [
+    "よく頑張ったね",
+    "次はきっとうまくいくよ",
+    "まだチャンスはあるよ",
+    "気にしないでいいよ",
+    "いい挑戦だったよ",
+    "落ち着いて挑もう",
+    "また挑戦してみてね",
+    "その調子で頑張ろう",
+    "前向きにいこう",
+    "次のチャンスを待とう",
+    "全力を出せたよ",
+    "失敗は成功のもと",
+    "大丈夫、またできるよ",
+    "君ならできるよ",
+    "頑張り続けてね",
+    "気持ちを切り替えて",
+    "また一歩前進だよ",
+    "焦らず行こう",
+    "君は素晴らしいよ",
+    "よくやったよ"
+  ];
+  const praiseWords = [
+    "素晴らしい！",
+    "最高の結果だ！",
+    "よくやった！",
+    "君は強い！",
+    "すごいパフォーマンス！",
+    "才能がある！",
+    "圧巻のプレイ！",
+    "見事な勝利！",
+    "さすがだ！",
+    "称賛に値する！",
+    "堂々たる結果！",
+    "君の努力の賜物！",
+    "完璧な勝利！",
+    "驚異的なスコア！",
+    "誰も敵わない！",
+    "君の実力が光った！",
+    "とても頼もしい！",
+    "最高に輝いてる！",
+    "素敵な成果だ！",
+    "感動した！"
+  ];
+
+  let score = 0;
+  let commandCount = 0;
+  let currentCommand = "";
+  let enemyHand = "";
+  let isPlaying = false;
+  let timer = null;
+  let timeLimit = 7;
+  let currentTimeLeft = timeLimit;
+
+  // Tutorial Variables
+  let tutorialSuccessCount = 0;
+  const TUTORIAL_GOAL = 5;
+  let tutorialEnemyHand = "";
+  let tutorialCurrentCommand = "";
+
+  // 操作制御フラグ（カウントダウン中はfalse）
+  let canOperate = true;
+
+  // Utility Functions
+
+  function loadRanking() {
+    const data = localStorage.getItem('jankenRanking');
+    return data ? JSON.parse(data) : [];
+  }
+  function saveRanking(nickname, score) {
+    if (!nickname || nickname.trim() === "") return false;
+    let ranking = loadRanking();
+    nickname = nickname.trim();
+    const existingIndex = ranking.findIndex(e => e.name === nickname);
+    if (existingIndex >= 0) {
+      if (ranking[existingIndex].score < score) {
+        ranking[existingIndex].score = score;
+      }
+    } else {
+      ranking.push({ name: nickname, score: score });
+    }
+    ranking.sort((a,b)=>b.score - a.score);
+    if (ranking.length > 3) ranking = ranking.slice(0,3);
+    localStorage.setItem('jankenRanking', JSON.stringify(ranking));
+    return true;
+  }
+  function displayRanking() {
+    let ranking = loadRanking();
+    rankingList.innerHTML = "";
+    if (ranking.length === 0) {
+      rankingList.innerHTML = "<li>ランキングはまだありません</li>";
+    } else {
+      ranking.forEach(item => {
+        rankingList.innerHTML += `<li>${escapeHtml(item.name)}: ${item.score} 点</li>`;
+      });
+    }
+  }
+  function escapeHtml(text) {
+    return text.replace(/[&<>"'\/]/g, s => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;', '/': '&#x2F;'
+    })[s]);
+  }
+  function getRandomComforting() {
+    return comfortingWords[Math.floor(Math.random() * comfortingWords.length)];
+  }
+  function getRandomPraise() {
+    return praiseWords[Math.floor(Math.random() * praiseWords.length)];
+  }
+  function judge(player, computer) {
+    if (player === computer) return "あいこ";
+    if (
+      (player === "グー" && computer === "チョキ") ||
+      (player === "チョキ" && computer === "パー") ||
+      (player === "パー" && computer === "グー")
+    ) return "勝ち";
+    else return "負け";
+  }
+  function randomEnemyHand() {
+    return hands[Math.floor(Math.random() * hands.length)];
+  }
+  function getCommand() {
+    commandCount++;
+    if (commandCount % 10 === 0) {
+      return trickyCommands[Math.floor(Math.random() * trickyCommands.length)];
+    } else {
+      return baseCommands[Math.floor(Math.random() * baseCommands.length)];
+    }
+  }
+  function isCorrectChoice(playerHand, enemyHandCheck, command) {
+    const outcome = judge(playerHand, enemyHandCheck);
+    if (trickyCommands.includes(command)) {
+      switch (command) {
+        case "あいこにならないようにしてください": return outcome !== "あいこ";
+        case "自分が負ける手を出して下さい": return outcome === "負け";
+        case "私に勝つ手を選んでください": return outcome === "勝ち";
+        case "必ずパーで勝ってください": return playerHand === "パー" && outcome === "勝ち";
+        case "チョキ以外で勝ってください": return playerHand !== "チョキ" && outcome === "勝ち";
+        default: return false;
+      }
+    } else {
+      if (command === "勝ってください") return outcome === "勝ち";
+      if (command === "負けてください") return outcome === "負け";
+      return false;
+    }
+  }
+  function startTimer() {
+    clearInterval(timer);
+    currentTimeLeft = timeLimit;
+    timerDisplay.textContent = `制限時間: ${currentTimeLeft.toFixed(1)}`;
+    clearRedFlash();
+    timer = setInterval(() => {
+      currentTimeLeft -= 0.1;
+      if (currentTimeLeft <= 3 && currentTimeLeft.toFixed(1) !== "3.0") {
+        setRedFlash();
+      }
+      if (currentTimeLeft < 0) {
+        clearInterval(timer);
+        timerDisplay.textContent = "制限時間: 0.0";
+        clearRedFlash();
+        gameOver("時間切れです。ゲームオーバー！");
+        return;
+      }
+      timerDisplay.textContent = `制限時間: ${currentTimeLeft.toFixed(1)}`;
+    }, 100);
+  }
+  function resetTimer(seconds) {
+    clearInterval(timer);
+    currentTimeLeft = seconds;
+    timerDisplay.textContent = `制限時間: ${currentTimeLeft.toFixed(1)}`;
+    clearRedFlash();
+  }
+  function setRedFlash() {
+    document.body.classList.add("flash-red");
+  }
+  function clearRedFlash() {
+    document.body.classList.remove("flash-red");
+  }
+
+  function showMistake(playerHand, enemyHandVal, command) {
+    const playerImg = mistakePlayer.querySelector("img");
+    const playerSpan = mistakePlayer.querySelector("span");
+    const enemyImg = mistakeEnemy.querySelector("img");
+    const enemySpan = mistakeEnemy.querySelector("span");
+
+    playerImg.src = handImages[playerHand];
+    playerImg.alt = playerHand;
+    playerSpan.textContent = `あなたの手: ${playerHand}`;
+
+    enemyImg.src = handImages[enemyHandVal];
+    enemyImg.alt = enemyHandVal;
+    enemySpan.textContent = `敵の手: ${enemyHandVal}`;
+
+    mistakeCommand.textContent = `指示: ${command}`;
+    mistakeDetails.style.display = "block";
+  }
+  function hideMistake() {
+    mistakeDetails.style.display = "none";
+  }
+
+  // --- チュートリアル処理 ---
+
+  function showTutorialNote() {
+    titleScreen.style.display = "none";
+    tutorialNote.style.display = "flex";
+    tutorialScreen.style.display = "none";
+    gameScreen.style.display = "none";
+    gameOverScreen.style.display = "none";
+    nicknameInput.style.display = "none";
+  }
+  
+  function showTutorialScreen() {
+    tutorialNote.style.display = "none";
+    tutorialScreen.style.display = "flex";
+    tutorialSuccessCount = 0;
+    tutorialResultDiv.textContent = "";
+    tutorialNextBtn.style.display = "none";
+    nextTutorialRound();
+  }
+
+  function hideTutorialScreen() {
+    tutorialScreen.style.display = "none";
+  }
+  function nextTutorialRound() {
+    tutorialResultDiv.textContent = "";
+    tutorialNextBtn.style.display = "none";
+    tutorialEnemyHand = randomEnemyHand();
+    tutorialEnemyHandImg.src = handImages[tutorialEnemyHand];
+    tutorialCurrentCommand = getCommand();
+    tutorialCommandText.textContent = tutorialCurrentCommand;
+  }
+  function tutorialPlayerChoice(playerHand) {
+    if (!canOperate) return;
+    const correct = isCorrectChoice(playerHand, tutorialEnemyHand, tutorialCurrentCommand);
+    if (correct) {
+      tutorialSuccessCount++;
+      tutorialResultDiv.textContent = `正解！あと${TUTORIAL_GOAL - tutorialSuccessCount}回で終了`;
+      if (tutorialSuccessCount >= TUTORIAL_GOAL) {
+        tutorialResultDiv.textContent = "チュートリアル終了！ゲーム本編へ進みます。";
+        tutorialNextBtn.textContent = "ゲーム開始";
+        tutorialNextBtn.style.display = "block";
+      } else {
+        tutorialNextBtn.textContent = "次へ";
+        tutorialNextBtn.style.display = "block";
+      }
+    } else {
+      tutorialResultDiv.textContent = "不正解！最初からやり直し。";
+      tutorialSuccessCount = 0;
+      tutorialNextBtn.textContent = "やり直す";
+      tutorialNextBtn.style.display = "block";
+    }
+  }
+
+  // --- カウントダウン処理 ---
+  function startCountDown(seconds, callback) {
+    countdownOverlay.style.display = "flex";
+    let count = seconds;
+    countdownNumber.textContent = count;
+    canOperate = false; // 操作不可にセット
+    countdownUnder.textContent = `${count}秒で本編が始まります...`;
+    const interval = setInterval(() => {
+      count--;
+      if (count <= 0) {
+        clearInterval(interval);
+        countdownOverlay.style.display = "none";
+        canOperate = true; // 操作可能に
+        if (callback) callback();
+      } else {
+        countdownNumber.textContent = count;
+        countdownUnder.textContent = `${count}秒で本編が始まります...`;
+      }
+    }, 1000);
+  }
+
+  // ゲーム本編開始（カウントダウンから）
+  function startGameWithCountdown() {
+    startCountDown(5, () => {
+      startGame();
+    });
+  }
+
+  function startGame() {
+    score = 0;
+    commandCount = 0;
+    timeLimit = 7;
+    currentTimeLeft = timeLimit;
+    isPlaying = true;
+    topBar.style.display = "flex";
+    titleScreen.style.display = "none";
+    tutorialNote.style.display = "none";
+    tutorialScreen.style.display = "none";
+    gameOverScreen.style.display = "none";
+    nicknameInput.style.display = "none";
+    mistakeDetails.style.display = "none";
+    gameScreen.style.display = "flex";
+    nextRound();
+  }
+  // ゲームの次のラウンド
+  function nextRound() {
+    if (!isPlaying) return;
+    commandText.textContent = "";
+    resultDiv.textContent = "";
+    hideMistake();
+    if (timeLimit > 2) timeLimit -= 0.3;
+    if (timeLimit < 2) timeLimit = 2;
+    resetTimer(timeLimit);
+    enemyHand = randomEnemyHand();
+    enemyHandImg.src = handImages[enemyHand];
+    currentCommand = getCommand();
+    commandText.textContent = currentCommand;
+    scoreDisplay.textContent = `スコア: ${score}`;
+    startTimer();
+  }
+  // ゲームオーバー処理
+  function gameOver(message, mistakeInfo=null, wonTop3=false) {
+    isPlaying = false;
+    clearInterval(timer);
+    clearRedFlash();
+    gameScreen.style.display = "none";
+    topBar.style.display = "none";
+    gameOverScreen.style.display = "flex";
+
+    if (wonTop3) {
+      gameOverTitle.textContent = "おめでとう！！";
+      finalResult.textContent = `${getRandomPraise()} 最終スコア: ${score} 点`;
+    } else {
+      gameOverTitle.textContent = "ゲームオーバー";
+      finalResult.textContent = message + ` 最終スコア: ${score} 点\n${getRandomComforting()}`;
+    }
+
+    const nickname = nicknameInput.value.trim();
+    if (nickname) {
+      saveRanking(nickname, score);
+    }
+    displayRanking();
+
+    if (mistakeInfo) {
+      showMistake(mistakeInfo.playerHand, mistakeInfo.enemyHand, mistakeInfo.command);
+    } else {
+      hideMistake();
+    }
+  }
+  // リトライ処理
+  function retryGame() {
+    nicknameInput.style.display = "flex";
+    nicknameInput.value = "";
+    startGame();
+  }
+
+  // イベントリスナー設定
+
+  startBtn.addEventListener("click", () => {
+    startGameWithCountdown();
+  });
+  tutorialBtn.addEventListener("click", () => {
+    showTutorialNote();
+  });
+  tutorialOkBtn.addEventListener("click", () => {
+    showTutorialScreen();
+  });
+  tutorialNextBtn.addEventListener("click", () => {
+    if (tutorialSuccessCount >= TUTORIAL_GOAL) {
+      hideTutorialScreen();
+      startGameWithCountdown();
+    } else {
+      nextTutorialRound();
+    }
+  });
+  retryBtn.addEventListener("click", retryGame);
+  toTitleBtn.addEventListener("click", () => {
+    gameOverScreen.style.display = "none";
+    gameScreen.style.display = "none";
+    titleScreen.style.display = "flex";
+    nicknameInput.style.display = "flex";
+    resultDiv.textContent = "";
+    hideMistake();
+  });
+  choiceButtons.forEach(btn => {
+    btn.addEventListener("click", () => {
+      if (!isPlaying || !canOperate) return;
+      clearInterval(timer);
+      clearRedFlash();
+      const playerHand = btn.getAttribute("data-choice");
+      const correct = isCorrectChoice(playerHand, enemyHand, currentCommand);
+      if (correct) {
+        let points = 2;
+        if (trickyCommands.includes(currentCommand)) points = 10;
+        score += points;
+        resultDiv.textContent = `あなた：${playerHand}  敵：${enemyHand} → 正解！ +${points}ポイント`;
+        nextRound();
+      } else {
+        resultDiv.textContent = `あなた：${playerHand}  敵：${enemyHand} → 不正解！`;
+        const nickname = nicknameInput.value.trim();
+        const wasSaved = saveRanking(nickname, score);
+        const ranking = loadRanking();
+        const top3Scores = ranking.map(e => e.score);
+        const isTop3 = wasSaved && top3Scores.includes(score);
+        gameOver("間違えました。ゲームオーバーです。", {playerHand, enemyHand, command: currentCommand}, isTop3);
+      }
+    });
+  });
+  tutorialChoiceButtons.forEach(btn => {
+    btn.addEventListener("click", () => {
+      if (!canOperate) return;
+      tutorialPlayerChoice(btn.getAttribute("data-choice"));
+    });
+  });
+
+  // 初期表示設定
+  titleScreen.style.display = "flex";
+  nicknameInput.style.display = "flex";
+</script>
+
+</body>
+</html>
